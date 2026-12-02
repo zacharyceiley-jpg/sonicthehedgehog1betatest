@@ -2,35 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sonic Web</title>
   <style>
-    body, html {
-      margin: 0;
-      padding: 0;
-      height: 100%;
-      background: #000;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    #player {
-      width: 800px;
-      height: 600px;
-      max-width: 100%;
-    }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+    #player, #game { position: fixed; inset: 0; width: 100%; height: 100%; }
   </style>
 </head>
 <body>
-  <div id="player">
-    <div id="game"></div>
-  </div>
-
+  <div id="player"><div id="game"></div></div>
   <script>
     EJS_player = "#game";
     EJS_core = "segaMD";
-    EJS_gameUrl = "sonic.md";
-    EJS_pathtodata = "https://emulatorjs.org";
+    EJS_gameUrl = "sonic.bin";
+    EJS_pathtodata = "https://cdn.emulatorjs.org/stable/data/";
   </script>
-  <script src="https://emulatorjs.orgloader.js"></script>
+  <script src="https://cdn.emulatorjs.org/stable/data/loader.js"></script>
 </body>
 </html>
