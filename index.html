@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Sonic Web</title>
+  <style>
+    body, html {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #player {
+      width: 800px;
+      height: 600px;
+      max-width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div id="player">
+    <div id="game"></div>
+  </div>
+
+  <script>
+    EJS_player = "#game";
+    EJS_core = "segaMD";
+    EJS_gameUrl = "sonic.md";
+    EJS_pathtodata = "https://emulatorjs.org";
+  </script>
+  <script src="https://emulatorjs.orgloader.js"></script>
+</body>
+</html>
