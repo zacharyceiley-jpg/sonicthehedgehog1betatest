@@ -158,7 +158,12 @@
       if((op&0xff00)===0x4200){const sizeCode=(op>>>6)&3,size=sizeCode===0?1:sizeCode===1?2:4;if(sizeCode!==3){const v=this.eaRead((op>>>3)&7,op&7,size);this.eaWrite((op>>>3)&7,op&7,size,0);this.flags(0,size);}return;}
       if((op&0xff00)===0x4a00){const sc=(op>>>6)&3,size=sc===0?1:sc===1?2:4;if(sc!==3){const v=this.eaRead((op>>>3)&7,op&7,size);this.flags(v,size);}return;}
       if((op&0xffc0)===0x4ec0||(op&0xffc0)===0x4e80){const mode=(op>>>3)&7,reg=op&7;let target;if(mode===7&&reg===1)target=this.fetch32();else if(mode===7&&reg===0)target=s16(this.fetch16())>>>0;else target=this.eaRead(mode,reg,4);if((op&0xffc0)===0x4e80){this.a[7]=u32(this.a[7]-4);this.write32(this.a[7],this.pc);}this.pc=target>>>0;return;}
-      if(top===9||top===13){const sizeCode=(op>>>6)&3,size=sizeCode===0?1:sizeCode===1?2:4;if(sizeCode!==3){const mode=(op>>>3)&7,reg=op&7,dreg=(op>>>9)&7,src=this.eaRead(mode,reg,size),dst=this.d[dreg]&this.mask(size),sub=top===9,result=sub?dst-src:dst+src;this.d[dreg]=u32((this.d[dreg]&~this.mask(size))|(result&this.mask(size)));this.flags(result,size);if(sub?dst<src:result>this.mask(size))this.sr|=1;}return;}
+      if(top===9||top===13){
+        const opmode=(op>>>6)&7,mode=(op>>>3)&7,er=op&7,dreg=(op>>>9)&7,sub=top===9;
+        if(opmode<=2){const size=opmode===0?1:opmode===1?2:4,src=this.eaRead(mode,er,size),dst=this.d[dreg]&this.mask(size),res=sub?dst-src:dst+src;this.d[dreg]=u32((this.d[dreg]&~this.mask(size))|(res&this.mask(size)));this.flags(res,size);if(sub?dst<src:res>this.mask(size))this.sr|=1;return;}
+        if(opmode>=4&&opmode<=6){const size=opmode===4?1:opmode===5?2:4,src=this.d[dreg]&this.mask(size),dst=this.eaRead(mode,er,size),res=sub?dst-src:dst+src;this.eaWrite(mode,er,size,res);this.flags(res,size);if(sub?dst<src:res>this.mask(size))this.sr|=1;return;}
+        if(opmode===3||opmode===7){const src=this.eaRead(mode,er,opmode===3?2:4);this.a[dreg]=u32(sub?this.a[dreg]-src:this.a[dreg]+src);return;}
+      }
       if(top===5){
         const sc=(op>>>6)&3,mode=(op>>>3)&7,reg=op&7,cond=(op>>>8)&15;
         if(sc===3){
@@ -195,7 +200,7 @@
         const opmode=(op>>>6)&7,reg=(op>>>9)&7,mode=(op>>>3)&7,er=op&7;
         if(opmode<=2||opmode>=4&&opmode<=6){
           const size=opmode%4===0?1:opmode%4===1?2:4,mask=this.mask(size);
-          if(top===11&&opmode<=2){const src=this.eaRead(mode,er,size),dst=this.d[reg]&mask;this.flags(dst-src,size);const sign=size===1?128:size===2?32768:0x80000000;if((dst<src))this.sr|=1;if((((dst^src)&(dst^(dst-src)))&sign)!==0)this.sr|=2;return;}
+          if(top===11&&opmode<=2){const src=this.eaRead(mode,er,size),dst=this.d[reg]&mask,res=dst-src;this.flags(res,size);const sign=size===1?128:size===2?32768:0x80000000;if(dst<src)this.sr|=1;if((((dst^src)&(dst^res))&sign)!==0)this.sr|=2;return;}
           if(opmode<=2){const src=this.eaRead(mode,er,size),dst=this.d[reg]&mask;let v=top===8?dst|src:top===12?dst&src:dst^src;this.d[reg]=u32((this.d[reg]&~mask)|(v&mask));this.flags(v,size);}
           else {const src=this.d[reg]&mask,dst=this.eaRead(mode,er,size);let v=top===8?dst|src:top===12?dst&src:dst^src;this.eaWrite(mode,er,size,v);this.flags(v,size);}
         }return;
