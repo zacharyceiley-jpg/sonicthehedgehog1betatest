@@ -1,24 +1,16 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sonic the Hedgehog</title>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#050b18"><title>Sonic the Hedgehog · Custom Genesis Emulator</title>
 <style>
-html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000}
-#game{position:fixed;inset:0;width:100%;height:100%}
-#library{position:fixed;z-index:9999;top:14px;left:14px;padding:10px 14px;border:1px solid #ffffff55;border-radius:10px;background:#07152dcc;color:white;text-decoration:none;font:700 12px Arial,sans-serif;letter-spacing:.06em;backdrop-filter:blur(12px)}
-#library:hover{background:#164c86}
-</style>
-</head>
-<body>
-<a id="library" href="../" aria-label="Back to game library">← GAME LIBRARY</a>
-<div id="game"></div>
-<script>
-EJS_player="#game";
-EJS_core="segaMD";
-EJS_gameUrl="../sonic.bin";
-EJS_pathtodata="https://cdn.emulatorjs.org/stable/data/";
-</script>
-<script src="https://cdn.emulatorjs.org/stable/data/loader.js"></script>
-</body>
-</html>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050b18;color:#fff;font-family:Arial,sans-serif}
+#screen{position:absolute;inset:0;margin:auto;width:min(100vw,142.85vh);height:min(100vh,70vw);max-width:100%;max-height:100%;image-rendering:pixelated;background:#000}
+#top{position:fixed;z-index:3;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+#top a,#reset{pointer-events:auto;text-decoration:none;color:#fff;border:1px solid #ffffff38;background:#07152dcc;border-radius:10px;padding:10px 13px;font-size:12px;font-weight:800;backdrop-filter:blur(12px)}
+#reset{cursor:pointer}#status{position:fixed;z-index:2;left:14px;right:14px;bottom:12px;text-align:center;color:#a9c3e7;font-size:11px;text-shadow:0 1px 4px #000;pointer-events:none}
+</style></head>
+<body data-rom="../sonic.bin">
+<canvas id="screen" width="320" height="224" aria-label="Sonic the Hedgehog game screen"></canvas>
+<div id="top"><a href="../">← GAME LIBRARY</a><button id="reset">RESET</button></div>
+<div id="status">Starting custom Genesis emulator…</div>
+<script src="../engine/genesis.js"></script>
+</body></html>
