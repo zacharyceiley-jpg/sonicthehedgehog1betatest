@@ -97,10 +97,10 @@
       if((addr&0xfffff0)===0xa10000){const p=pad();if((addr&0xff)===3)return (p.up?1:0)|(p.down?2:0)|(p.left?4:0)|(p.right?8:0)|(p.b?0x10:0)|(p.c?0x20:0)|(p.a?0x40:0)|(p.start?0x80:0);return 0xff;}
       return 0;
     }
-    read16(addr){if((addr&0xffffe0)===0xc00000){if((addr&0x1f)===4)return this.vdp.dataRead();if((addr&0x1f)===8)return this.vdp.status;return 0;}return (this.read8(addr)<<8)|this.read8(addr+1);}
+    read16(addr){if((addr&0xffffe0)===0xc00000){const port=addr&0x1f;if(port===0||port===2)return this.vdp.dataRead();if(port===4||port===6)return this.vdp.status;return 0;}return (this.read8(addr)<<8)|this.read8(addr+1);}
     read32(addr){return ((this.read16(addr)<<16)|this.read16(addr+2))>>>0;}
     write8(addr,val){addr>>>=0;val&=255;if(addr>=0xff0000&&addr<=0xffffff)this.ram[addr&0xffff]=val;}
-    write16(addr,val){val&=0xffff;if((addr&0xffffe0)===0xc00000){const r=addr&0x1f;if(r===4)this.vdp.dataWrite(val);else if(r===0)this.vdp.control(val);return;}if(addr>=0xff0000&&addr<=0xffffff){this.write8(addr,val>>>8);this.write8(addr+1,val);}}
+    write16(addr,val){val&=0xffff;if((addr&0xffffe0)===0xc00000){const port=addr&0x1f;if(port===0||port===2)this.vdp.dataWrite(val);else if(port===4||port===6)this.vdp.control(val);return;}if(addr>=0xff0000&&addr<=0xffffff){this.write8(addr,val>>>8);this.write8(addr+1,val);}}
     write32(addr,val){this.write16(addr,val>>>16);this.write16(addr+2,val);}
     fetch16(){const v=this.read16(this.pc);this.pc=(this.pc+2)>>>0;return v;}
     fetch32(){const v=this.read32(this.pc);this.pc=(this.pc+4)>>>0;return v;}
