@@ -45,11 +45,11 @@
         const entry=this.vram[(planeBase+ty*hCells+tx)&0x7fff]||0;
         const tile=entry&0x7ff, hflip=!!(entry&0x800),vflip=!!(entry&0x1000),pal=(entry>>>13)&3,priority=entry&0x8000;
         let px=x&7,py=y&7;if(hflip)px=7-px;if(vflip)py=7-py;
-        const base=(tile*16+py*2)&0x7fff,word=this.vram[base>>>1]||0;
-        const word2=this.vram[((base+2)>>>1)&0x7fff]||0;
-        const row=((word<<16)|word2)>>>0;
-        const shift=(7-px)*4;
-        let ci=(row>>>shift)&15;
+        const base=(tile*32+py*4)&0xffff;
+        const w0=this.vram[(base>>>1)&0x7fff]||0,w1=this.vram[((base+2)>>>1)&0x7fff]||0;
+        const w2=this.vram[((base+4)>>>1)&0x7fff]||0,w3=this.vram[((base+6)>>>1)&0x7fff]||0;
+        const row=((w0<<48n)|(BigInt(w1)<<32n)|(BigInt(w2)<<16n)|BigInt(w3));
+        let ci=Number((row>>BigInt((7-px)*4))&15n);
         if(ci===0){const c=this.color(0);const p=(y*SCREEN_W+x)*4;pixels[p]=c[0];pixels[p+1]=c[1];pixels[p+2]=c[2];pixels[p+3]=255;continue;}
         const c=this.color(pal*16+ci),p=(y*SCREEN_W+x)*4;
         pixels[p]=c[0];pixels[p+1]=c[1];pixels[p+2]=c[2];pixels[p+3]=255;
@@ -60,7 +60,7 @@
   class Genesis {
     constructor(bytes){
       this.rom=bytes;this.ram=new Uint8Array(RAM_SIZE);this.vdp=new VDP();
-      this.d=new Uint32Array(8);this.a=new Uint32Array(8);this.sr=0x2700;this.pc=0;this.stopped=false;this.instructions=0;this.frame=0;
+      this.d=new Uint32Array(8);this.a=new Uint32Array(8);this.usp=0;this.sr=0x2700;this.pc=0;this.stopped=false;this.instructions=0;this.frame=0;
       this.reset();
     }
     read8(addr){
@@ -77,7 +77,7 @@
     write32(addr,val){this.write16(addr,val>>>16);this.write16(addr+2,val);}
     fetch16(){const v=this.read16(this.pc);this.pc=(this.pc+2)>>>0;return v;}
     fetch32(){const v=this.read32(this.pc);this.pc=(this.pc+4)>>>0;return v;}
-    reset(){this.a[7]=this.read32(0);this.pc=this.read32(4)&0xffffff;if(!this.pc||this.pc===0xffffffff)this.pc=0x200;this.sr=0x2700;this.stopped=false;}
+    reset(){this.d.fill(0);this.a.fill(0);this.a[7]=this.read32(0);this.usp=this.a[7];this.pc=this.read32(4)&0xffffff;if(!this.pc||this.pc===0xffffffff)this.pc=0x200;this.sr=0x2700;this.stopped=false;this.instructions=0;this.frame=0;}
     mask(size){return size===1?255:size===2?65535:0xffffffff;}
     sign(size,v){return size===1?s8(v):size===2?s16(v):v|0;}
     eaRead(mode,reg,size){
@@ -133,6 +133,58 @@
       if((op&0xffc0)===0x4ec0||(op&0xffc0)===0x4e80){const mode=(op>>>3)&7,reg=op&7;let target;if(mode===7&&reg===1)target=this.fetch32();else if(mode===7&&reg===0)target=s16(this.fetch16())>>>0;else target=this.eaRead(mode,reg,4);if((op&0xffc0)===0x4e80){this.a[7]=u32(this.a[7]-4);this.write32(this.a[7],this.pc);}this.pc=target>>>0;return;}
       if(top===9||top===13){const sizeCode=(op>>>6)&3,size=sizeCode===0?1:sizeCode===1?2:4;if(sizeCode!==3){const mode=(op>>>3)&7,reg=op&7,dreg=(op>>>9)&7,src=this.eaRead(mode,reg,size),dst=this.d[dreg]&this.mask(size),sub=top===9,result=sub?dst-src:dst+src;this.d[dreg]=u32((this.d[dreg]&~this.mask(size))|(result&this.mask(size)));this.flags(result,size);if(sub?dst<src:result>this.mask(size))this.sr|=1;}return;}
       if(top===5){const sc=(op>>>6)&3,size=sc===0?1:sc===1?2:4;if(sc!==3){let n=op&0x3f;if(n===0)n=s16(this.fetch16());const mode=(op>>>3)&7,reg=op&7,old=this.eaRead(mode,reg,size),sub=!!(op&0x100),res=sub?old-n:old+n;this.eaWrite(mode,reg,size,res);this.flags(res,size);}return;}
+      // Immediate arithmetic/logical operations (ORI, ANDI, SUBI, ADDI, EORI, CMPI).
+      if((op&0xff00)===0x0000||(op&0xff00)===0x0200||(op&0xff00)===0x0400||(op&0xff00)===0x0600||(op&0xff00)===0x0a00||(op&0xff00)===0x0c00){
+        const sc=(op>>>6)&3;if(sc!==3){const size=sc===0?1:sc===1?2:4,mode=(op>>>3)&7,reg=op&7;
+          const imm=size===1?this.fetch16()&255:size===2?this.fetch16():this.fetch32();
+          const old=this.eaRead(mode,reg,size);let result=old,kind=(op>>>9)&7;
+          if((op&0xff00)===0x0000)result=old|imm;
+          else if((op&0xff00)===0x0200)result=old&imm;
+          else if((op&0xff00)===0x0400)result=old-imm;
+          else if((op&0xff00)===0x0600)result=old+imm;
+          else if((op&0xff00)===0x0a00)result=old^imm;
+          else result=old-imm;
+          this.flags(result,size);
+          if((op&0xff00)===0x0400|| (op&0xff00)===0x0600){
+            const m=this.mask(size),carry=(op&0xff00)===0x0400?old<imm:result>m;
+            const ov=(op&0xff00)===0x0400?(((old^imm)&(old^result)&(m===255?128:m===65535?32768:0x80000000))!==0):(((~(old^imm)&(old^result))&(m===255?128:m===65535?32768:0x80000000))!==0);
+            if(carry)this.sr|=1;if(ov)this.sr|=2;
+          }
+          if((op&0xff00)!==0x0c00)this.eaWrite(mode,reg,size,result);
+        }return;
+      }
+      // Register-to-EA and EA-to-register OR/AND/EOR/CMP arithmetic families.
+      if([8,11,12].includes(top)){
+        const opmode=(op>>>6)&7,reg=(op>>>9)&7,mode=(op>>>3)&7,er=op&7;
+        if(opmode<=2||opmode>=4&&opmode<=6){
+          const size=opmode%4===0?1:opmode%4===1?2:4,mask=this.mask(size);
+          if(top===11&&opmode<=2){const src=this.eaRead(mode,er,size),dst=this.d[reg]&mask;this.flags(dst-src,size);const sign=size===1?128:size===2?32768:0x80000000;if((dst<src))this.sr|=1;if((((dst^src)&(dst^(dst-src)))&sign)!==0)this.sr|=2;return;}
+          if(opmode<=2){const src=this.eaRead(mode,er,size),dst=this.d[reg]&mask;let v=top===8?dst|src:top===12?dst&src:dst^src;this.d[reg]=u32((this.d[reg]&~mask)|(v&mask));this.flags(v,size);}
+          else {const src=this.d[reg]&mask,dst=this.eaRead(mode,er,size);let v=top===8?dst|src:top===12?dst&src:dst^src;this.eaWrite(mode,er,size,v);this.flags(v,size);}
+        }return;
+      }
+      // ADDQ/SUBQ to data or address registers; address arithmetic leaves condition codes unchanged.
+      if((op&0xf000)===0x5000&&((op>>>6)&3)!==3){
+        const sc=(op>>>6)&3,size=sc===0?1:sc===1?2:4,reg=op&7,mode=(op>>>3)&7,n=((op>>>9)&7)||8,sub=!!(op&0x100);
+        if(mode===1){this.a[reg]=u32(sub?this.a[reg]-n:this.a[reg]+n);return;}
+        const old=this.eaRead(mode,reg,size),v=sub?old-n:old+n;this.eaWrite(mode,reg,size,v);this.flags(v,size);if(sub?old<n:v>this.mask(size))this.sr|=1;return;
+      }
+      // DBcc and Scc.
+      if((op&0xf0f8)===0x50c8){const cond=(op>>>8)&15,reg=op&7,disp=s16(this.fetch16());if(!this.condition(cond)){const n=(this.d[reg]-1)&0xffff;this.d[reg]=(this.d[reg]&0xffff0000)|n;if(n!==0xffff)this.pc=u32(this.pc+disp);}return;}
+      if((op&0xf0c0)===0x50c0){const mode=(op>>>3)&7,reg=op&7;this.eaWrite(mode,reg,1,this.condition((op>>>8)&15)?255:0);return;}
+      // Register shifts/rotates (single-bit arithmetic/logical shifts).
+      if((op&0xf000)===0xe000&&((op>>>6)&3)!==3){
+        const sc=(op>>>6)&3,size=sc===0?1:sc===1?2:4,reg=op&7,left=!!(op&0x0100),kind=(op>>>3)&3,count=((op>>>9)&7)||8,mask=this.mask(size),sign=size===1?128:size===2?32768:0x80000000;
+        let v=this.d[reg]&mask,carry=0;
+        for(let i=0;i<count;i++){if(left){carry=(v&sign)?1:0;v=(v<<1)&mask;}else{carry=v&1;v=(kind===0?(v>>>1)|(v&sign):v>>>1)&mask;}}
+        this.d[reg]=u32((this.d[reg]&~mask)|v);this.flags(v,size);if(carry)this.sr|=1;return;
+      }
+      // EXT, SWAP, CLR and TST common system/data instructions.
+      if((op&0xfff8)===0x4840){const r=op&7,v=this.d[r];this.d[r]=u32((v<<16)|(v>>>16));this.flags(this.d[r],4);return;}
+      if((op&0xfff8)===0x4880){const r=op&7;this.d[r]=u32(s16(this.d[r]&255));this.flags(this.d[r],4);return;}
+      if((op&0xfff8)===0x48c0){const r=op&7;this.d[r]=u32((this.d[r]<<16)>>16);this.flags(this.d[r],4);return;}
+      // MOVE USP transfers.
+      if((op&0xfff0)===0x4e60){const r=op&7;if(op&8)this.a[r]=this.usp||0;else this.usp=this.a[r];return;}
       // Unsupported opcodes are skipped as a safe first-pass fallback.
     }
     runFrame(){let budget=127000,guard=0;while(budget>0&&!this.stopped&&guard++<60000){this.step();budget-=4;}this.vdp.render();this.frame++;}
