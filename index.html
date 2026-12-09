@@ -1,22 +1,87 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sonic Web</title>
-  <style>
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
-    #player, #game { position: fixed; inset: 0; width: 100%; height: 100%; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07152d">
+<title>Sonic Collection</title>
+<style>
+:root{color-scheme:dark;font-family:Arial,Helvetica,sans-serif}*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#061126;color:#fff}
+body{overflow-x:hidden;background:radial-gradient(ellipse at 50% 43%,#153f75 0,#0a2144 36%,#061126 75%)}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.2;background-image:linear-gradient(#ffffff0b 1px,transparent 1px),linear-gradient(90deg,#ffffff0b 1px,transparent 1px);background-size:48px 48px;mask-image:linear-gradient(transparent,#000)}
+header{height:86px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(20px,5vw,76px);position:relative;z-index:2;border-bottom:1px solid #ffffff18;background:#06112655;backdrop-filter:blur(18px)}
+.brand{font-weight:900;letter-spacing:.16em;font-size:14px;color:#9ecbff}.brand span{color:#fff}
+.top-note{font-size:12px;color:#8da8c9;letter-spacing:.12em;text-transform:uppercase}
+main{max-width:1200px;margin:auto;padding:46px 24px 70px}
+.heading{text-align:center;margin-bottom:28px}.eyebrow{font-size:11px;letter-spacing:.3em;color:#77c9ff;font-weight:800}.heading h1{font-size:clamp(32px,5vw,54px);letter-spacing:-.045em;margin:10px 0 8px}.heading p{color:#9bb0ce;margin:0;font-size:14px}
+.tools{display:flex;justify-content:center;margin:28px auto 32px}.search{width:min(440px,100%);height:48px;border:1px solid #ffffff24;border-radius:14px;background:#ffffff0d;color:#fff;padding:0 17px;font-size:15px;outline:none;box-shadow:0 12px 40px #0003}.search:focus{border-color:#61baff;box-shadow:0 0 0 3px #61baff25}.search::placeholder{color:#7891b3}
+.carousel-wrap{position:relative;max-width:1050px;margin:0 auto;overflow:hidden;padding:22px 0 30px}
+.track{display:flex;align-items:center;justify-content:center;gap:clamp(14px,3vw,34px);min-height:390px;transition:transform .35s ease}
+.game-card{position:relative;flex:0 0 clamp(190px,24vw,270px);height:350px;border:1px solid #ffffff28;border-radius:18px;overflow:hidden;cursor:pointer;background:#102b50;box-shadow:0 24px 70px #0007;transform:scale(.82);opacity:.62;transition:transform .35s,opacity .35s,border-color .35s,box-shadow .35s;outline:none}
+.game-card.selected{transform:scale(1);opacity:1;border-color:#8bd2ff;box-shadow:0 0 0 2px #68c8ff45,0 30px 90px #0009}
+.cover{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:22px;isolation:isolate;overflow:hidden}
+.cover:before,.cover:after{content:"";position:absolute;z-index:-1;border-radius:50%;filter:blur(1px)}
+.cover.sonic{background:linear-gradient(155deg,#06a9f4 0%,#0756b4 47%,#061d57 100%)}
+.cover.sonic:before{width:260px;height:260px;border:22px solid #ffdb43;right:-92px;top:40px;box-shadow:0 0 0 10px #ffdb4322,0 0 60px #ffe36b66}
+.cover.sonic:after{width:190px;height:190px;background:linear-gradient(135deg,#e9f8ff,#5ebaff);left:-65px;bottom:48px;opacity:.8}
+.cover.blast{background:linear-gradient(150deg,#ffb62d 0%,#e34c23 42%,#571d69 100%)}
+.cover.blast:before{width:250px;height:250px;border:24px solid #fff08a;left:-90px;top:45px;box-shadow:0 0 0 12px #fff08a22,0 0 60px #fff08a55}
+.cover.blast:after{width:180px;height:180px;background:linear-gradient(135deg,#ffe9a0,#ff7b40);right:-75px;bottom:40px;opacity:.85}
+.cover-top{display:flex;justify-content:space-between;align-items:center;font-size:10px;letter-spacing:.2em;font-weight:900;text-shadow:0 2px 8px #0005}
+.cover-mark{width:42px;height:42px;border:2px solid #ffffffa8;border-radius:50%;display:grid;place-items:center;font-size:19px;background:#ffffff18;backdrop-filter:blur(5px)}
+.cover-title{font-weight:1000;line-height:.83;letter-spacing:-.07em;font-size:clamp(33px,4vw,48px);text-transform:uppercase;text-shadow:0 4px 0 #05204a88,0 9px 20px #00142c88}
+.cover-title small{display:block;font-size:13px;letter-spacing:.28em;margin-top:13px;line-height:1.2}
+.cover-bottom{font-size:10px;letter-spacing:.18em;font-weight:800;display:flex;justify-content:space-between;align-items:end;text-shadow:0 2px 8px #0008}
+.platform{border:1px solid #ffffff8a;border-radius:4px;padding:5px 7px}
+.card-caption{position:absolute;left:0;right:0;bottom:0;padding:15px 18px;background:linear-gradient(transparent,#020817e8);font-weight:800;font-size:13px;opacity:0;transition:opacity .2s}.selected .card-caption{opacity:1}
+.controls{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:6px}
+.arrow{width:44px;height:44px;border-radius:50%;border:1px solid #ffffff35;background:#ffffff0d;color:#fff;font-size:22px;cursor:pointer;transition:.2s}.arrow:hover{background:#ffffff20;border-color:#80caff}
+.dots{display:flex;gap:8px;align-items:center}.dot{width:6px;height:6px;border-radius:9px;background:#ffffff45}.dot.active{width:22px;background:#80ceff}
+.actions{display:flex;justify-content:center;gap:12px;margin-top:25px;flex-wrap:wrap}
+.play{border:0;border-radius:12px;padding:15px 34px;background:linear-gradient(100deg,#6bcaff,#3788ff);color:#03152c;font-weight:900;font-size:14px;letter-spacing:.08em;cursor:pointer;box-shadow:0 10px 30px #268dff40;transition:transform .2s,filter .2s}.play:hover{transform:translateY(-2px);filter:brightness(1.1)}
+.hint{text-align:center;color:#7892b6;font-size:11px;letter-spacing:.08em;margin-top:20px}
+.empty{display:none;text-align:center;color:#9bb0ce;padding:80px 10px}
+@media(max-width:600px){header{height:68px}.top-note{display:none}main{padding-top:34px}.track{min-height:320px;gap:10px}.game-card{flex-basis:210px;height:300px}.game-card:not(.selected){transform:scale(.75)}.cover{padding:17px}.cover-title{font-size:37px}}
+</style>
 </head>
 <body>
-  <div id="player"><div id="game"></div></div>
-  <script>
-    EJS_player = "#game";
-    EJS_core = "segaMD";
-    EJS_gameUrl = "sonic.bin";
-    EJS_pathtodata = "https://cdn.emulatorjs.org/stable/data/";
-  </script>
-  <script src="https://cdn.emulatorjs.org/stable/data/loader.js"></script>
+<header><div class="brand">SONIC <span>COLLECTION</span></div><div class="top-note">16-bit classics · game library</div></header>
+<main>
+  <section class="heading"><div class="eyebrow">YOUR GAME LIBRARY</div><h1>Choose your game.</h1><p>Browse the collection, pick a cover and jump straight in.</p></section>
+  <div class="tools"><input id="search" class="search" type="search" placeholder="Search games..." autocomplete="off" aria-label="Search games"></div>
+  <section class="carousel-wrap" aria-label="Game carousel"><div id="track" class="track"></div><div id="empty" class="empty">No games match that search.</div></section>
+  <div class="controls"><button class="arrow" id="prev" aria-label="Previous game">‹</button><div class="dots" id="dots"></div><button class="arrow" id="next" aria-label="Next game">›</button></div>
+  <div class="actions"><button class="play" id="play">PLAY SELECTED GAME&nbsp; →</button></div>
+  <div class="hint">USE ← → TO BROWSE &nbsp;·&nbsp; ENTER TO PLAY</div>
+</main>
+<script>
+const games=[
+ {id:"sonic",title:"Sonic the Hedgehog",subtitle:"THE ORIGINAL BLUE BLUR",year:"1991",href:"./sonic/",style:"sonic",mark:"✦"},
+ {id:"blast",title:"Sonic 3D Blast",subtitle:"FLICKIES' ISLAND",year:"1996",href:"./sonic3d/",style:"blast",mark:"◈"}
+];
+let filtered=[...games],selected=0;
+const track=document.getElementById("track"),dots=document.getElementById("dots"),search=document.getElementById("search"),empty=document.getElementById("empty");
+function draw(){
+ track.innerHTML="";dots.innerHTML="";
+ if(!filtered.length){empty.style.display="block";track.style.display="none";document.getElementById("play").disabled=true;document.getElementById("play").style.opacity=".45";return}
+ empty.style.display="none";track.style.display="flex";document.getElementById("play").disabled=false;document.getElementById("play").style.opacity="1";
+ filtered.forEach((g,i)=>{
+  const card=document.createElement("article");card.className="game-card"+(i===selected?" selected":"");card.tabIndex=0;card.setAttribute("role","button");card.setAttribute("aria-label",g.title);
+  card.innerHTML='<div class="cover '+g.style+'"><div class="cover-top"><span>SEGA MEGA DRIVE</span><span class="cover-mark">'+g.mark+'</span></div><div class="cover-title">'+(g.id==="sonic"?'SONIC<br>THE HEDGEHOG':'SONIC<br>3D BLAST')+'<small>'+g.subtitle+'</small></div><div class="cover-bottom"><span>'+g.year+'</span><span class="platform">16-BIT</span></div></div><div class="card-caption">'+g.title+'</div>';
+  card.addEventListener("click",()=>{selected=i;draw()});card.addEventListener("dblclick",()=>launch());card.addEventListener("keydown",e=>{if(e.key==="Enter"){selected=i;launch()}});
+  track.appendChild(card);
+  const dot=document.createElement("span");dot.className="dot"+(i===selected?" active":"");dots.appendChild(dot);
+ });
+}
+function move(n){if(!filtered.length)return;selected=(selected+n+filtered.length)%filtered.length;draw()}
+function launch(){if(filtered[selected])location.href=filtered[selected].href}
+document.getElementById("prev").addEventListener("click",()=>move(-1));
+document.getElementById("next").addEventListener("click",()=>move(1));
+document.getElementById("play").addEventListener("click",launch);
+search.addEventListener("input",()=>{const q=search.value.trim().toLowerCase();filtered=games.filter(g=>(g.title+" "+g.subtitle+" "+g.year).toLowerCase().includes(q));selected=0;draw()});
+document.addEventListener("keydown",e=>{if(document.activeElement===search)return;if(e.key==="ArrowLeft"){e.preventDefault();move(-1)}if(e.key==="ArrowRight"){e.preventDefault();move(1)}if(e.key==="Enter"&&filtered.length)launch()});
+draw();
+</script>
 </body>
 </html>
