@@ -37,22 +37,49 @@
     }
     dataRead(){let v=this.code===1?this.vram[(this.addr>>>1)&0x7fff]:this.code===3?this.cram[(this.addr>>>1)&63]:this.vsram[(this.addr>>>1)%40];this.addr=(this.addr+this.autoinc)&0xffff;return v||0;}
     color(n){const c=this.cram[n&63];const r=((c>>1)&7)*36,g=((c>>5)&7)*36,b=((c>>9)&7)*36;return [r,g,b];}
+    tilePixel(entry,x,y){
+      const tile=entry&0x7ff,hflip=!!(entry&0x800),vflip=!!(entry&0x1000),pal=(entry>>>13)&3;
+      const px=hflip?7-(x&7):(x&7),py=vflip?7-(y&7):(y&7);
+      const base=(tile*32+py*4)&0xffff;
+      const word=this.vram[((base+(px>>>2)*2)>>>1)&0x7fff]||0;
+      const ci=(word>>>((3-(px&3))*4))&15;
+      return ci?{index:pal*16+ci,priority:!!(entry&0x8000)}:null;
+    }
     render(){
-      const planeBase=((this.regs[2]&0x38)<<10)>>>1;
-      const hCells=40, vCells=32;
+      const baseA=((this.regs[2]&0x38)<<10)>>>1,baseB=((this.regs[4]&7)<<13)>>>1;
+      const hCells=40;
       for(let y=0;y<SCREEN_H;y++)for(let x=0;x<SCREEN_W;x++){
-        const tx=(x>>>3)%hCells,ty=(y>>>3)%vCells;
-        const entry=this.vram[(planeBase+ty*hCells+tx)&0x7fff]||0;
-        const tile=entry&0x7ff, hflip=!!(entry&0x800),vflip=!!(entry&0x1000),pal=(entry>>>13)&3,priority=entry&0x8000;
-        let px=x&7,py=y&7;if(hflip)px=7-px;if(vflip)py=7-py;
-        const base=(tile*32+py*4)&0xffff;
-        const w0=this.vram[(base>>>1)&0x7fff]||0,w1=this.vram[((base+2)>>>1)&0x7fff]||0;
-        const w2=this.vram[((base+4)>>>1)&0x7fff]||0,w3=this.vram[((base+6)>>>1)&0x7fff]||0;
-        const words=[w0,w1,w2,w3];
-        let ci=(words[px>>>2]>>>((3-(px&3))*4))&15;
-        if(ci===0){const c=this.color(0);const p=(y*SCREEN_W+x)*4;pixels[p]=c[0];pixels[p+1]=c[1];pixels[p+2]=c[2];pixels[p+3]=255;continue;}
-        const c=this.color(pal*16+ci),p=(y*SCREEN_W+x)*4;
+        const tx=x>>>3,ty=y>>>3;
+        const eb=this.vram[(baseB+ty*hCells+tx)&0x7fff]||0;
+        const ea=this.vram[(baseA+ty*hCells+tx)&0x7fff]||0;
+        const pb=this.tilePixel(eb,x,y),pa=this.tilePixel(ea,x,y);
+        const chosen=pa||pb,c=chosen?this.color(chosen.index):this.color(0),p=(y*SCREEN_W+x)*4;
         pixels[p]=c[0];pixels[p+1]=c[1];pixels[p+2]=c[2];pixels[p+3]=255;
+      }
+      // Render the linked sprite table. Sprite limits and collision timing are
+      // intentionally approximated at this stage; clipping and transparency work.
+      const sat=((this.regs[5]&0x7e)<<9)>>>1;
+      let link=0,visited=0;
+      while(link&&visited<80 || visited===0){
+        if(visited>=80)break;
+        const at=(sat+link*4)&0x7fff;
+        const yw=this.vram[at]||0,sizeLink=this.vram[(at+1)&0x7fff]||0;
+        const attr=this.vram[(at+2)&0x7fff]||0,xw=this.vram[(at+3)&0x7fff]||0;
+        const sy=(yw&0x1ff)-128,sx=(xw&0x1ff)-128;
+        const h=((sizeLink>>>10)&3)+1,v=((sizeLink>>>8)&3)+1;
+        const tile=attr&0x7ff,hf=!!(attr&0x0800),vf=!!(attr&0x1000),pal=(attr>>>13)&3;
+        for(let yy=0;yy<v*8;yy++)for(let xx=0;xx<h*8;xx++){
+          const dx=sx+xx,dy=sy+yy;if(dx<0||dx>=SCREEN_W||dy<0||dy>=SCREEN_H)continue;
+          const tx=hf?(h*8-1-xx)>>>3:xx>>>3,ty=vf?(v*8-1-yy)>>>3:yy>>>3;
+          const px=hf?7-(xx&7):(xx&7),py=vf?7-(yy&7):(yy&7);
+          const tileNo=(tile+tx*v+ty)&0x7ff,base=(tileNo*32+py*4)&0xffff;
+          const word=this.vram[((base+(px>>>2)*2)>>>1)&0x7fff]||0,ci=(word>>>((3-(px&3))*4))&15;
+          if(!ci)continue;
+          const col=this.color(pal*16+ci),p=(dy*SCREEN_W+dx)*4;
+          pixels[p]=col[0];pixels[p+1]=col[1];pixels[p+2]=col[2];pixels[p+3]=255;
+        }
+        link=sizeLink&0x7f;visited++;
+        if(link===0)break;
       }
       ctx.putImageData(image,0,0);
     }
