@@ -1,5 +1,5 @@
 /* Tiny independent Mega Drive/Genesis emulator prototype.
- * No EmulatorJS, external emulator core, or third-party runtime.
+ * No external emulator core or third-party runtime.
  * Implements a first-pass 68000 interpreter, basic VDP memory/registers,
  * Plane A tile rendering, controller reads and a frame scheduler.
  * This is an evolving emulator: Z80, YM2612/PSG audio, sprites, DMA,
@@ -18,10 +18,11 @@
   const pad=()=>({up:keys.has("ArrowUp"),down:keys.has("ArrowDown"),left:keys.has("ArrowLeft"),right:keys.has("ArrowRight"),a:keys.has("z"),b:keys.has("x"),c:keys.has("c"),start:keys.has("Enter"),x:keys.has("a"),y:keys.has("s"),z:keys.has("d")});
   addEventListener("keydown",e=>{if(keyMap[e.key]!==undefined){keys.add(e.key);e.preventDefault();}});
   addEventListener("keyup",e=>keys.delete(e.key));
-  const u32=n=>n>>>0, s8=n=(n<<24)>>24, s16=n=(n<<16)>>16;
+  const u32=n=>n>>>0, s8=n=>(n<<24)>>24, s16=n=>(n<<16)>>16;
   class VDP {
     constructor(){this.vram=new Uint16Array(0x8000);this.cram=new Uint16Array(64);this.vsram=new Uint16Array(40);this.regs=new Uint8Array(24);this.addr=0;this.code=0;this.pending=null;this.status=0x3400;this.autoinc=2;}
     control(word){
+      if((word&0xc000)===0x8000){const r=(word>>>8)&0x1f;if(r<this.regs.length){this.regs[r]=word&255;if(r===15)this.autoinc=word&255;}this.pending=null;return;}
       if(this.pending===null){this.pending=word;return;}
       const first=this.pending;this.pending=null;
       this.addr=((first&0x3fff)|((word&3)<<14))&0xffff;
