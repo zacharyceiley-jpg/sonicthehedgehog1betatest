@@ -48,8 +48,8 @@
         const base=(tile*32+py*4)&0xffff;
         const w0=this.vram[(base>>>1)&0x7fff]||0,w1=this.vram[((base+2)>>>1)&0x7fff]||0;
         const w2=this.vram[((base+4)>>>1)&0x7fff]||0,w3=this.vram[((base+6)>>>1)&0x7fff]||0;
-        const row=((w0<<48n)|(BigInt(w1)<<32n)|(BigInt(w2)<<16n)|BigInt(w3));
-        let ci=Number((row>>BigInt((7-px)*4))&15n);
+        const words=[w0,w1,w2,w3];
+        let ci=(words[px>>>2]>>>((3-(px&3))*4))&15;
         if(ci===0){const c=this.color(0);const p=(y*SCREEN_W+x)*4;pixels[p]=c[0];pixels[p+1]=c[1];pixels[p+2]=c[2];pixels[p+3]=255;continue;}
         const c=this.color(pal*16+ci),p=(y*SCREEN_W+x)*4;
         pixels[p]=c[0];pixels[p+1]=c[1];pixels[p+2]=c[2];pixels[p+3]=255;
@@ -132,7 +132,17 @@
       if((op&0xff00)===0x4a00){const sc=(op>>>6)&3,size=sc===0?1:sc===1?2:4;if(sc!==3){const v=this.eaRead((op>>>3)&7,op&7,size);this.flags(v,size);}return;}
       if((op&0xffc0)===0x4ec0||(op&0xffc0)===0x4e80){const mode=(op>>>3)&7,reg=op&7;let target;if(mode===7&&reg===1)target=this.fetch32();else if(mode===7&&reg===0)target=s16(this.fetch16())>>>0;else target=this.eaRead(mode,reg,4);if((op&0xffc0)===0x4e80){this.a[7]=u32(this.a[7]-4);this.write32(this.a[7],this.pc);}this.pc=target>>>0;return;}
       if(top===9||top===13){const sizeCode=(op>>>6)&3,size=sizeCode===0?1:sizeCode===1?2:4;if(sizeCode!==3){const mode=(op>>>3)&7,reg=op&7,dreg=(op>>>9)&7,src=this.eaRead(mode,reg,size),dst=this.d[dreg]&this.mask(size),sub=top===9,result=sub?dst-src:dst+src;this.d[dreg]=u32((this.d[dreg]&~this.mask(size))|(result&this.mask(size)));this.flags(result,size);if(sub?dst<src:result>this.mask(size))this.sr|=1;}return;}
-      if(top===5){const sc=(op>>>6)&3,size=sc===0?1:sc===1?2:4;if(sc!==3){let n=op&0x3f;if(n===0)n=s16(this.fetch16());const mode=(op>>>3)&7,reg=op&7,old=this.eaRead(mode,reg,size),sub=!!(op&0x100),res=sub?old-n:old+n;this.eaWrite(mode,reg,size,res);this.flags(res,size);}return;}
+      if(top===5){
+        const sc=(op>>>6)&3,mode=(op>>>3)&7,reg=op&7,cond=(op>>>8)&15;
+        if(sc===3){
+          if(mode===1){const disp=s16(this.fetch16());if(!this.condition(cond)){const n=(this.d[reg]-1)&0xffff;this.d[reg]=(this.d[reg]&0xffff0000)|n;if(n!==0xffff)this.pc=u32(this.pc+disp);}return;}
+          this.eaWrite(mode,reg,1,this.condition(cond)?255:0);return;
+        }
+        const size=sc===0?1:sc===1?2:4,n=((op>>>9)&7)||8,sub=!!(op&0x100);
+        if(mode===1){this.a[reg]=u32(sub?this.a[reg]-n:this.a[reg]+n);return;}
+        const old=this.eaRead(mode,reg,size),res=sub?old-n:old+n;this.eaWrite(mode,reg,size,res);this.flags(res,size);
+        if(sub?old<n:res>this.mask(size))this.sr|=1;return;
+      }
       // Immediate arithmetic/logical operations (ORI, ANDI, SUBI, ADDI, EORI, CMPI).
       if((op&0xff00)===0x0000||(op&0xff00)===0x0200||(op&0xff00)===0x0400||(op&0xff00)===0x0600||(op&0xff00)===0x0a00||(op&0xff00)===0x0c00){
         const sc=(op>>>6)&3;if(sc!==3){const size=sc===0?1:sc===1?2:4,mode=(op>>>3)&7,reg=op&7;
